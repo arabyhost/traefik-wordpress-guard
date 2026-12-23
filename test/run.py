@@ -50,7 +50,7 @@ expect("a copy of wp-config.php", ask("/wp-config.php.bak"), 403)
 expect("PHP in uploads", ask("/wp-content/uploads/shell.php"), 403)
 expect("a picture in uploads", ask("/wp-content/uploads/photo.txt"), 200, "photo")
 expect("posts for everyone", ask("/?rest_route=/wp/v2/posts"), 200, "Hello world")
-expect("users, without the plugin", ask("/?rest_route=/wp/v2/users", headers={"X-Test": "open"}), 200, '"slug":"sara"')
+expect("users, without the plugin", ask("/?rest_route=/wp/v2/users", headers={"Host": "open.test"}), 200, '"slug":"sara"')
 expect("users, signed out", ask("/?rest_route=/wp/v2/users"), 403)
 expect("?author=1", ask("/?author=1"), 403)
 
