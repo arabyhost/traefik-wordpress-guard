@@ -1,0 +1,9 @@
+displayName: WordPress Guard
+type: middleware
+import: github.com/arabyhost/traefik-wordpress-guard
+summary: Limits password guessing on wp-login.php and refuses xmlrpc.php, PHP files in uploads, private files and lists of usernames before they reach WordPress.
+iconPath: .assets/icon.png
+testData:
+  BlockXmlrpc: true
+  LoginAttempts: 10
+  LoginWindow: 10m

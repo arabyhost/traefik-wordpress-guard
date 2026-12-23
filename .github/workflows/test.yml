@@ -1,0 +1,47 @@
+name: Tests
+on:
+  push:
+  pull_request:
+  schedule: [{cron: "17 5 * * 1"}]
+permissions: {contents: read}
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: {go-version-file: go.mod, cache: false}
+      - run: test -z "$(gofmt -l .)" && go vet ./... && go test -race ./...
+  wordpress:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: {traefik: ["v3.8", "v2.11"]}
+    env:
+      WORDPRESS_DB_HOST: 127.0.0.1
+      WORDPRESS_DB_USER: root
+      WORDPRESS_DB_PASSWORD: test-only
+      WORDPRESS_DB_NAME: wordpress
+    steps:
+      - uses: actions/checkout@v4
+      - name: A real WordPress
+        run: |
+          docker run -d --name db --network host -e MARIADB_ROOT_PASSWORD=test-only -e MARIADB_DATABASE=wordpress mariadb:11.4
+          docker run -d --name wp -p 8081:80 --add-host db:host-gateway -v wp:/var/www/html \
+            -e WORDPRESS_DB_HOST=db -e WORDPRESS_DB_USER -e WORDPRESS_DB_PASSWORD -e WORDPRESS_DB_NAME wordpress:php8.4-apache
+          cli() { docker run --rm --user 33:33 --add-host db:host-gateway --volumes-from wp \
+            -e WORDPRESS_DB_HOST=db -e WORDPRESS_DB_USER -e WORDPRESS_DB_PASSWORD -e WORDPRESS_DB_NAME wordpress:cli "$@"; }
+          for i in $(seq 40); do
+            cli wp core install --url=http://127.0.0.1:8000 --title="Guard test" --admin_user=sara --admin_password=right-password-1 --admin_email=sara@example.com --skip-email && break
+            sleep 3
+          done
+          docker exec wp sh -c 'mkdir -p wp-content/uploads && echo "<?php echo 1;" > wp-content/uploads/shell.php && echo photo > wp-content/uploads/photo.txt && echo x > wp-config.php.bak && echo x > .env'
+      - name: Traefik with the plugin
+        run: >
+          docker run -d --name traefik --network host
+          -v "$PWD/test:/test:ro"
+          -v "$PWD:/plugins-local/src/github.com/${{ github.repository }}:ro"
+          traefik:${{ matrix.traefik }} --configFile=/test/traefik.yml
+      - run: python3 test/run.py
+      - if: always()
+        run: docker logs --tail 40 traefik

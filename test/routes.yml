@@ -1,0 +1,15 @@
+http:
+  services:
+    site:
+      loadBalancer:
+        servers:
+          - url: http://127.0.0.1:8081
+  routers:
+    site: {rule: "PathPrefix(`/`)", service: site, entryPoints: [web], middlewares: [guard]}
+    open: {rule: "Header(`X-Test`, `open`)", service: site, entryPoints: [web], priority: 1000}
+  middlewares:
+    guard:
+      plugin:
+        wordpress:
+          loginAttempts: 4
+          loginWindow: 20s
